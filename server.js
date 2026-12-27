@@ -48,9 +48,18 @@ app.use(express.json({ limit: "8kb" }), (req, res, next) => {
   req.body ??= {};
   next();
 });
-const server = app.listen(Number(process.env.PORT || 3000), () =>
-  console.log("Krikbuzz Live on", server.address().port),
-);
+const port = Number(process.env.PORT || 3000);
+const server = app.listen(port, (error) => {
+  if (error) {
+    console.error(
+      error.code === "EADDRINUSE"
+        ? `Port ${port} is already in use. Stop the other server before restarting Krikbuzz Live.`
+        : error,
+    );
+    process.exit(1);
+  }
+  console.log("Krikbuzz Live on", server.address().port);
+});
 const hub = new WebSocketServer({ server, path: "/ws", maxPayload: 1024 });
 function broadcast(msg) {
   const data = JSON.stringify(msg);
