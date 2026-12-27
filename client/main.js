@@ -1,4 +1,5 @@
 import { next } from "../game.js";
+import "./schedule.js";
 import { $, all, esc } from "./dom.js";
 import { request as api, matchId } from "./api.ts";
 import { follow } from "./live.ts";

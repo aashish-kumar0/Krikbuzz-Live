@@ -30,6 +30,20 @@
       </div>
     </header>
     <main class="wrap" id="centre">
+      <section class="fixtures" aria-label="Cricket schedule">
+        <div class="fixture-head"><h2>Upcoming matches</h2><button id="browse">Schedule &amp; series →</button><button id="prevFixture" aria-label="Previous matches">←</button><button id="nextFixture" aria-label="Next matches">→</button></div>
+        <div id="rail"></div>
+      </section>
+      <dialog id="schedule" aria-labelledby="schedule-title">
+        <div class="fixture-head"><h2 id="schedule-title">Schedule &amp; series</h2><button id="dismiss" aria-label="Close schedule">✕</button></div>
+        <div class="filters">
+          <select id="series" aria-label="Series"></select>
+          <select id="format" aria-label="Format"><option value="">All formats</option><option>T20</option><option>T20I</option><option>ODI</option><option>Test</option></select>
+          <button id="saved" aria-pressed="false">★ Saved</button>
+        </div>
+        <div id="fixtures"></div>
+        <small>Selected fixtures · Dates local to the venue · Updated 27 Dec 2026. Check schedules on <a href="https://www.cricbuzz.com/cricket-schedule/upcoming-series/all">Cricbuzz</a> or the <a href="https://www.icc-cricket.com/news/india-announce-schedule-for-blockbuster-home-season">ICC</a>.</small>
+      </dialog>
       <section class="panel">
         <div id="hero">
           <div class="meta">
@@ -37,6 +51,7 @@
             <span>•</span> <small>Wankhede Stadium, Mumbai</small>
           </div>
           <div id="score" aria-live="polite">Loading score…</div>
+          <div id="crease"></div>
           <div class="demo">Match simulation</div>
         </div>
         <div id="over" class="row">Waiting for the first ball…</div>
@@ -48,6 +63,8 @@
               <i data-lucide="list"></i>Commentary</button
             ><button data-view="card">
               <i data-lucide="table-2"></i>Scorecard</button
+            ><button data-view="charts">
+              <i data-lucide="chart-column"></i>Charts</button
             ><button data-view="chat">
               <i data-lucide="messages-square"></i>Fan chat
             </button>
@@ -69,6 +86,7 @@
             <div id="deliveries" role="region" aria-label="Ball-by-ball commentary" tabindex="0"></div>
           </div>
           <div id="card" hidden></div>
+          <div id="charts" hidden></div>
           <div id="chat" hidden>
             <div id="messages" aria-live="polite"></div>
             <form id="send">

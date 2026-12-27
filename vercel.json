@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
+  "ignoreCommand": "test \"$VERCEL_PROJECT_PRODUCTION_URL\" = krikbuzz-live.vercel.app",
   "buildCommand": "npm run vercel-build",
   "outputDirectory": "dist",
   "rewrites": [

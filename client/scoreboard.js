@@ -13,6 +13,7 @@ export function scoreboard(balls) {
   const b = balls.at(-1);
   if (!b) return;
 
+  crease(balls, b);
   const teams = [
     '<span class="flag ind"></span>India',
     '<span class="flag aus"></span>Australia',
@@ -92,6 +93,7 @@ const entry = (v) =>
 export function panel(balls, view) {
   const b = balls.at(-1);
   if (!b) return;
+  if (view === "charts") charts(balls, b);
   if (view === "feed") commentary(balls, b);
   if (view !== "card") return;
   const { bowlers, falls, partnership, extras } = analysis(balls);
@@ -143,9 +145,12 @@ export function panel(balls, view) {
 }
 
 function commentary(balls, b) {
-  const list = $("deliveries"), period = $("period"),
-    events = $("events"), latest = $("latest");
-  const reset = Number(list.dataset.innings) !== b.innings ||
+  const list = $("deliveries"),
+    period = $("period"),
+    events = $("events"),
+    latest = $("latest");
+  const reset =
+    Number(list.dataset.innings) !== b.innings ||
     Number(list.dataset.seq) > b.seq;
   if (reset) {
     period.length = 1;
@@ -158,19 +163,30 @@ function commentary(balls, b) {
   }
 
   function status() {
-    const pending = balls.filter(v => v.seq > Number(list.dataset.seq)).length;
-    latest.disabled = !pending && !period.value && !events.value && list.scrollTop <= 5;
-    latest.textContent = pending ? "↑ " + pending + " new" :
-      latest.disabled ? "Latest" : "↑ Latest";
+    const pending = balls.filter(
+      (v) => v.seq > Number(list.dataset.seq),
+    ).length;
+    latest.disabled =
+      !pending && !period.value && !events.value && list.scrollTop <= 5;
+    latest.textContent = pending
+      ? "↑ " + pending + " new"
+      : latest.disabled
+        ? "Latest"
+        : "↑ Latest";
   }
 
   function render() {
-    const selected = balls.filter(v =>
-      (!period.value || v.over === Number(period.value)) &&
-      (!events.value || events.value.includes(String(v.outcome))));
+    const selected = balls.filter(
+      (v) =>
+        (!period.value || v.over === Number(period.value)) &&
+        (!events.value || events.value.includes(String(v.outcome))),
+    );
     const rows = period.value || events.value ? selected : selected.slice(-12);
-    list.innerHTML = rows.reverse().map(entry).join("") ||
-      "<p>No " + events.selectedOptions[0].text.toLowerCase() + " in this selection yet.</p>";
+    list.innerHTML =
+      rows.reverse().map(entry).join("") ||
+      "<p>No " +
+        events.selectedOptions[0].text.toLowerCase() +
+        " in this selection yet.</p>";
     list.dataset.seq = b.seq;
     list.scrollTop = 0;
     status();
@@ -183,10 +199,47 @@ function commentary(balls, b) {
     list.focus({ preventScroll: true });
   };
   list.onscroll = () => {
-    if (list.scrollTop <= 5 && !period.value && Number(list.dataset.seq) < b.seq) render();
+    if (
+      list.scrollTop <= 5 &&
+      !period.value &&
+      Number(list.dataset.seq) < b.seq
+    )
+      render();
     else status();
   };
   // Hold the visible deliveries steady while browsing older commentary.
   if (reset || (!period.value && list.scrollTop <= 5)) render();
   else status();
+}
+function crease(balls, b) {
+  const players = stats(balls);
+  const pair = [b.striker, b.nonStriker]
+    .map((name, i) => {
+      const p = players.find((v) => v.name === name);
+      return `<div><span>${esc(name)}${i ? "" : " *"}</span><b>${p?.runs || 0} <small>(${p?.balls || 0})</small></b></div>`;
+    })
+    .join("");
+  const chase = b.target
+    ? "Required " + (((b.target - b.score) * 6) / (120 - b.legal)).toFixed(2)
+    : "Run rate " + b.rate;
+  $("crease").innerHTML = b.end
+    ? ""
+    : `<div><small>AT THE CREASE</small><small>R (B)</small></div>${pair}<div><small>Partnership ${analysis(balls).partnership}</small><small>${chase}</small></div>`;
+}
+function charts(balls, b) {
+  const overs = Array.from({ length: b.over }, (_, i) =>
+    balls.filter((v) => v.over === i + 1),
+  );
+  const peak = Math.max(1, ...overs.map((o) => o.at(-1)?.overRuns || 0));
+  const rows = overs
+    .map((o, i) => {
+      const runs = o.at(-1)?.overRuns || 0;
+      const wickets = o.filter((v) => v.wicket).length;
+      return `<div class="bar-row"><span>${i + 1}</span><svg width="100%" height="14" aria-hidden="true"><rect width="${(100 * runs) / peak}%" height="14" rx="4" fill="${wickets ? "#df4657" : "#1575ce"}"/></svg><b>${runs}${wickets ? " · " + wickets + "W" : ""}</b></div>`;
+    })
+    .reverse()
+    .join("");
+  const count = (n) => balls.filter((v) => v.batRuns === n).length;
+  $("charts").innerHTML =
+    `<h2>Runs per over</h2><p>${b.team ? "Australia" : "India"} · ${count(4)} fours · ${count(6)} sixes</p><div class="bar-row"><span>Ov</span><span>Red indicates a wicket</span><span>Runs</span></div>${rows}`;
 }

@@ -52,8 +52,25 @@ try {
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.screenshot({ path: "preview" + width + ".png" });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.click("#browse");
+    await page.selectOption("#format", "Test");
+    if (await page.locator("[data-star]").count()) {
+      await page.locator("[data-star]").first().click();
+      await page.click("#saved");
+      assert.equal(await page.locator(".fixture-item").count(), 1);
+      await page.click("[data-star]");
+    }
+    await page.click("#dismiss");
+    await page.click("[data-view=charts]");
+    await page.waitForSelector("#charts .bar-row svg");
+    await page.click("[data-view=feed]");
     await page.waitForSelector("#deliveries .entry");
-    assert.ok(await page.locator("#deliveries .entry").count() <= 12);
+    assert.ok((await page.locator("#deliveries .entry").count()) <= 12);
     const feed = page.locator("#deliveries");
     const height = (await feed.boundingBox()).height;
     assert.ok(height <= 510);
