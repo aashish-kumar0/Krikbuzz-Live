@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-A phone-first match centre for a simulated India–Australia T20. Watch a delivery every ~2.5 seconds, call the next over, and ask questions about the current innings. Scores, chat and predictions survive a server restart.
+A phone-first match centre for a simulated India–Australia T20. Watch deliveries every 8 seconds (12 after wickets or overs, 20 between innings), call the next over, and ask questions about the current innings. Scores, chat and predictions survive a server restart.
 
 [Mobile preview](docs/mobile.png) · [Vercel deployment](docs/VERCEL.md) · [OpenAPI contract](docs/openapi.json) · [Architecture and walkthrough](docs/ARCHITECTURE.md)
 

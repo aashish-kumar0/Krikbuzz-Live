@@ -52,6 +52,20 @@ try {
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.screenshot({ path: "preview" + width + ".png" });
+    await page.waitForSelector("#deliveries .entry");
+    assert.ok(await page.locator("#deliveries .entry").count() <= 12);
+    const feed = page.locator("#deliveries");
+    const height = (await feed.boundingBox()).height;
+    assert.ok(height <= 510);
+    await page.selectOption("#period", { index: 1 });
+    await page.selectOption("#events", "W");
+    for (const outcome of await feed.locator(".ball").allTextContents())
+      assert.equal(outcome, "W");
+    assert.equal((await feed.boundingBox()).height, height);
+    await page.click("#latest");
+    assert.equal(await page.inputValue("#period"), "");
+    assert.equal(await page.inputValue("#events"), "");
+    await page.evaluate(() => window.scrollTo(0, 0));
   }
   await page.click("#account");
   await page.click("#switch");

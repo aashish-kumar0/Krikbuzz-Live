@@ -1,4 +1,4 @@
-import { advance, rows, board, innings } from "./db/matches.js";
+import { advance, rows, board, innings, deliveryDelay } from "./db/matches.js";
 import { callBall, highlights } from "../ai.js";
 import { background, report } from "./metrics.js";
 import { notify } from "./push.js";
@@ -45,7 +45,8 @@ export function simulator(db, bus) {
       setTimeout(async () => {
         let delay = 250;
         try {
-          if (await tick(match)) delay = 2450;
+          const ball = await tick(match);
+          if (ball) delay = deliveryDelay(ball);
         } catch (e) {
           report(e);
         } finally {

@@ -64,7 +64,8 @@ test("legal balls, strike, extras, run rate and over scoring", () => {
 });
 test(
   "auth, moderation, scoring contract and fifty live sockets",
-  { timeout: 25000 },
+  // Three live deliveries can include an innings break and two wickets.
+  { timeout: 55000 },
   async (t) => {
     const proc = spawn(process.execPath, ["server.js"], {
       env: {
@@ -146,11 +147,16 @@ test(
             );
             sockets.push(ws);
             let seq = b.seq - 3;
+            let previous;
             ws.on("error", reject);
             ws.on("message", (raw) => {
               const v = JSON.parse(raw);
               if (v.type !== "ball") return;
               if (v.seq !== ++seq) return reject(Error("replay gap"));
+              if (previous && v.time - previous.time <
+                (previous.end ? 20000 : previous.wicket || previous.complete ? 12000 : 8000))
+                return reject(Error("delivery arrived too early"));
+              if (v.seq > b.seq) previous = v;
               if (seq > b.seq) delays.push(Date.now() - v.time);
               if (seq === b.seq + 3) resolve();
             });

@@ -84,6 +84,10 @@ WHERE standings.match=p.match AND standings.fan=p.fan AND p.match=? AND p.inning
       .where("ov", ">", b.over)
       .del();
 }
+export function deliveryDelay(ball) {
+  if (ball.end) return 20000;
+  return ball.wicket || ball.complete ? 12000 : 8000;
+}
 // Competing simulator processes serialize on the same match row and recheck due time.
 export function advance(db, match, { seed = false, force = false } = {}) {
   return db.transaction(async (trx) => {
@@ -101,7 +105,7 @@ export function advance(db, match, { seed = false, force = false } = {}) {
     if (!seed && (b.complete || b.end)) await settle(trx, match, b);
     await trx("matches")
       .where({ id: match })
-      .update({ head: b.seq, due: Date.now() + 2450 });
+      .update({ head: b.seq, due: Date.now() + deliveryDelay(b) });
     return b;
   });
 }

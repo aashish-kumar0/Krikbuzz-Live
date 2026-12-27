@@ -92,27 +92,7 @@ const entry = (v) =>
 export function panel(balls, view) {
   const b = balls.at(-1);
   if (!b) return;
-  if (view === "feed") {
-    const feed = $("feed"),
-      tail = Number(feed.dataset.seq || 0);
-    if (b.innings !== Number(feed.dataset.innings) || tail > b.seq || !tail) {
-      feed.innerHTML = balls.slice().reverse().map(entry).join("");
-    } else if (b.seq > tail) {
-      const pos = feed.scrollTop,
-        height = feed.scrollHeight;
-      feed.insertAdjacentHTML(
-        "afterbegin",
-        balls
-          .filter((v) => v.seq > tail)
-          .reverse()
-          .map(entry)
-          .join(""),
-      );
-      if (pos > 5) feed.scrollTop = pos + feed.scrollHeight - height;
-    }
-    feed.dataset.seq = b.seq;
-    feed.dataset.innings = b.innings;
-  }
+  if (view === "feed") commentary(balls, b);
   if (view !== "card") return;
   const { bowlers, falls, partnership, extras } = analysis(balls);
   $("card").innerHTML =
@@ -160,4 +140,53 @@ export function panel(balls, view) {
     ' runs</p><b>Fall of wickets</b><p class="muted">' +
     (falls.map(esc).join(" · ") || "No wickets yet") +
     "</p>";
+}
+
+function commentary(balls, b) {
+  const list = $("deliveries"), period = $("period"),
+    events = $("events"), latest = $("latest");
+  const reset = Number(list.dataset.innings) !== b.innings ||
+    Number(list.dataset.seq) > b.seq;
+  if (reset) {
+    period.length = 1;
+    events.value = "";
+    list.scrollTop = 0;
+    list.dataset.innings = b.innings;
+  }
+  for (let i = period.length; i <= b.over; i++) {
+    period.add(new Option("Over " + i, String(i)), 1);
+  }
+
+  function status() {
+    const pending = balls.filter(v => v.seq > Number(list.dataset.seq)).length;
+    latest.disabled = !pending && !period.value && !events.value && list.scrollTop <= 5;
+    latest.textContent = pending ? "↑ " + pending + " new" :
+      latest.disabled ? "Latest" : "↑ Latest";
+  }
+
+  function render() {
+    const selected = balls.filter(v =>
+      (!period.value || v.over === Number(period.value)) &&
+      (!events.value || events.value.includes(String(v.outcome))));
+    const rows = period.value || events.value ? selected : selected.slice(-12);
+    list.innerHTML = rows.reverse().map(entry).join("") ||
+      "<p>No " + events.selectedOptions[0].text.toLowerCase() + " in this selection yet.</p>";
+    list.dataset.seq = b.seq;
+    list.scrollTop = 0;
+    status();
+  }
+
+  period.onchange = events.onchange = render;
+  latest.onclick = () => {
+    period.value = events.value = "";
+    render();
+    list.focus({ preventScroll: true });
+  };
+  list.onscroll = () => {
+    if (list.scrollTop <= 5 && !period.value && Number(list.dataset.seq) < b.seq) render();
+    else status();
+  };
+  // Hold the visible deliveries steady while browsing older commentary.
+  if (reset || (!period.value && list.scrollTop <= 5)) render();
+  else status();
 }

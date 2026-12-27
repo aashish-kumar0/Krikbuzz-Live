@@ -29,7 +29,7 @@ Leave ROLE and AUTO_MIGRATE unset in project settings. The worker image sets its
 
 1. In the Vercel dashboard verify that one simulator daemon is running. Look for start errors and database connectivity failures.
 2. Visit /api/health and /api/ready. Expect status ok, ready true, ai configured and push true if enabled. The configured flag indicates a credential was supplied. Run the provider smoke check separately to validate access.
-3. Reload /api/matches after five seconds. The sequence must advance without anyone watching. Open two browsers to check delivery ordering and cross-client chat. Confirm the browser Network panel shows a successful WebSocket upgrade for /ws.
+3. Reload /api/matches after 25 seconds. The sequence must advance without anyone watching. Open two browsers to check delivery ordering and cross-client chat. Confirm the browser Network panel shows a successful WebSocket upgrade for /ws.
 4. With production credentials set locally, run `node scripts/check-ai.js`. This consumes four small provider requests. Check the accepted count for every task. AI runs once per delivery, about 35,000 calls/day for one continuously running demo, plus questions, chat and summaries. Check model quotas and budget.
 5. Run `node scripts/cluster.mjs https://your-production-domain` against your own deployment with no trailing slash. It creates a fan, sends predictions and chat, and connects 50 clients. Inspect the printed live delay. Public timestamps depend on synchronized clocks. Test from the region where judges will connect.
 6. Enable wicket alerts over HTTPS, close the tab and test a wicket with the browser running. Check microphone permission and offline reload separately. Make the submission URL accessible to the judges.

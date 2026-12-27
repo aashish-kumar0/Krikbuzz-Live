@@ -356,12 +356,44 @@ dialog {
   padding: 0 24px;
   border-bottom: 1px solid var(--line);
 }
+.feed-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px clamp(10px, 2vw, 24px);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.feed-tools select {
+  min-width: 0;
+  padding: 8px 4px;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  background: #f5f7fa;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+#latest {
+  margin-left: auto;
+  color: #b43a0c;
+  min-height: 36px;
+  white-space: nowrap;
+}
+#latest:disabled { color: #167352; }
+#deliveries {
+  height: clamp(280px, 55svh, 510px);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+#deliveries > p { text-align: center; color: var(--gray); padding: 32px 12px; }
 .entry {
   display: grid;
   grid-template-columns: 38px 38px 1fr;
   align-items: start;
   gap: 14px;
-  padding: 20px 24px;
+  padding: 14px 24px;
   border-bottom: 1px solid var(--line);
 }
 .entry time {
@@ -708,10 +740,6 @@ th:first-child {
   }
   .panel {
     border-radius: 12px;
-  }
-  #feed {
-    max-height: 440px;
-    overflow: auto;
   }
   #mobileRanks {
     display: flex;

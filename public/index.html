@@ -53,7 +53,21 @@
             </button>
           </div>
           <details id="summary" hidden></details>
-          <div id="feed"></div>
+          <div id="feed">
+            <div class="feed-tools">
+              <select id="period" aria-label="Commentary period">
+                <option value="">Latest 12</option>
+              </select>
+              <select id="events" aria-label="Delivery type">
+                <option value="">All balls</option>
+                <option value="W">Wickets</option>
+                <option value="46">Boundaries</option>
+                <option value="6">Sixes</option>
+              </select>
+              <button id="latest" disabled>Latest</button>
+            </div>
+            <div id="deliveries" role="region" aria-label="Ball-by-ball commentary" tabindex="0"></div>
+          </div>
           <div id="card" hidden></div>
           <div id="chat" hidden>
             <div id="messages" aria-live="polite"></div>
