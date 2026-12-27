@@ -1,90 +1,60 @@
 # Krikbuzz Live
 
-India v Australia at Wankhede. A simulated T20 match runs continuously, with a new delivery every 2.6 seconds. Follow the chase, call the next over, and check the scorecard even if your connection drops.
+A phone-first match centre for a simulated India–Australia T20. Watch a delivery every ~2.5 seconds, call the next over, and ask questions about the current innings. Scores, chat and predictions survive a server restart.
 
-![Krikbuzz match centre](docs/desktop.png)
+[Mobile preview](docs/mobile.png) · [Vercel deployment](docs/VERCEL.md) · [OpenAPI contract](docs/openapi.json) · [Architecture and walkthrough](docs/ARCHITECTURE.md)
 
-[Mobile preview](docs/mobile.png) · [Walkthrough](#walkthrough) · [HTTP and WebSocket contract](#contract)
+![The live match, over tracker, commentary and predictions](docs/desktop.png)
 
 ## Run locally
 
-Use Node.js 22.15+ with built-in SQLite. No external database or frontend build is required.
+Use Node 22.18+ and npm. The API and simulator run together by default. A fresh database starts with 52 simulated deliveries.
 
 ```sh
 npm ci
 npm start
 ```
 
-Open [localhost:3000](http://localhost:3000). The first run seeds 52 deliveries. Later runs resume from the last committed delivery. The match ID is `demo`.
+Visit [localhost:3000](http://localhost:3000). Sign up to chat and predict. Use one server per local database. For development with nodemon, build the client with `npm run build` after UI changes, then run `npx nodemon server.js` instead of starting a second server. Local SQLite migrations run on startup. Back up existing data before upgrades. The first migration preserves the original project’s data and keeps the legacy tables as an archive.
 
-- Sign up to chat or make a prediction. Use a password of at least six characters. The server always assigns fan access.
-- For admin access, create an account and run `node --experimental-sqlite admin.js your@email.example` against the same DB. Use an account you control. Admin simulation adds one immediate delivery.
-- Click the bell to request wicket notifications while the site is open. The microphone uses browser speech recognition where available. Notifications, microphone and offline caching require HTTPS or localhost.
-- Open Scorecard, disconnect and reload after the service worker installs. The latest innings remains available. Reconnect to replay missed balls.
+Copy `.env.example` to `.env` for local configuration. Keep credentials outside source control. To promote a registered account you control, run `node admin.js your@email.example` against the same database. No public route grants roles.
 
-## Enable the language model
+## Demonstrate it
 
-Set `AI_KEY` as a **server-side secret**. The default is a Groq-compatible request. Set `AI_URL` to a full OpenAI-compatible chat completions endpoint and `AI_MODEL` to a supported model ID to switch providers. For local development copy `.env.example` to `.env`, fill in the key, then run `node --env-file=.env --experimental-sqlite server.js`. Keep the file private.
+1. Open the site in two browsers. Place one prediction and send a message. The second client receives chat immediately. Predictions close on the first delivery, including extras.
+2. Take one browser offline. Reload after the service worker installs to see the saved scorecard. Reconnect and compare both screens. Only live wickets trigger page alerts.
+3. Ask “Who is the top scorer?”, “What was the most expensive over?” and “Who won last year's tournament?” The last question should be refused.
+4. For provider-backed features set `AI_KEY`, `AI_MODEL` and an OpenAI-compatible `AI_URL`. Run `node scripts/check-ai.js` for four real requests. An unset key uses deterministic commentary, local question matching, basic moderation and computed highlights. If a configured moderator fails, sending chat returns 503 until it recovers.
+5. Voice input depends on browser speech recognition. Use HTTPS or localhost for voice, offline access and notifications. For background Web Push, generate VAPID credentials using `node scripts/vapid.js your@email.example`, restart, sign in and select the bell. Without those credentials the bell offers foreground notifications only.
 
-With a key, the server requests commentary from delivery fields, classifies questions, screens chat and selects three end-of-innings highlights. This sends question text and chat content to the configured provider. Budget about 23 commentary requests per minute plus interactive use. With no key, timeout or unusable response, local templates, intent matching and a basic abuse filter keep the demo running. This fallback cannot reliably recognize contextual abuse. The model is never on the delivery broadcast path.
+## Run the distributed stack
 
-## Deployment
-
-Run one always-on Node web service with WebSocket upgrades, HTTPS and a persistent writable volume. Use `npm ci` and `npm start`, set `DB` to a file on the volume, and configure the AI environment variables above. The host can inject `PORT`. Health path is `/api/health`. For a known reverse proxy chain only, configure `TRUST_PROXY_HOPS` to match its length for IP rate limits. Sleeping hosts interrupt the simulator.
-
-Alternatively build the included Dockerfile and persist /data.
+Install Docker Compose, supply a long URL-safe `POSTGRES_PASSWORD` in `.env` and run:
 
 ```sh
-docker build -t krikbuzz .
-docker run -p 3000:3000 -v krikbuzz-data:/data -e AI_KEY krikbuzz
+docker compose up -d --build --wait
+npm run cluster
+docker compose down
 ```
 
-## Tests
+Two gateways listen on loopback ports 3101 and 3102. The worker owns the simulation clock. PostgreSQL stores match history and accounts in a Docker volume. Redis handles live events and shared throttling. A single deployment must share the same database, Redis instance, model and VAPID settings. Compose uses HTTP on localhost for testing. Use HTTPS and secure cookies for public deployments.
 
-```sh
-npm test
-node preview.mjs
-```
+## Verification
 
-The first command tests legal-ball accounting, bucket edges, signup/login, role rejection, predictions, chat moderation, throttling, grounded questions and replay. Fifty real WebSockets each replay three deliveries and receive the next three live. The test checks sequence continuity and the worst local delay against 1,000 ms. Loopback timing excludes internet latency.
+| Command | Coverage |
+| --- | --- |
+| `npm run check` | ESLint, strict TypeScript transport checks, browser build and automated tests |
+| `npm run preview` | Playwright mobile signup, prediction, rank, chat, Q&A, offline reload and reconnect |
+| `npm run cluster` | 50 clients across two gateways, concurrent prediction submissions, cross-gateway replay and rate limiting |
+| `node scripts/cluster.mjs https://your-deployment.example` | Public smoke test on your own deployment. Creates a test fan and messages |
+| `node scripts/check-ai.js` | Live model validation and token counters, requires a key |
 
-The second command requires installed Microsoft Edge. It starts a disposable in-memory server, captures desktop and mobile screenshots, signs up a fan, predicts, checks the leaderboard, chats, asks about the top scorer and reloads offline. Both suites run without a provider key.
+Preview uses Edge on Windows. On Linux or macOS install Chromium with `npx playwright install chromium`. Unit and contract tests use isolated databases. The distributed smoke test writes to the running test stack. Keep test services separate from production.
 
-## Contract
+## API essentials
 
-JSON over HTTP. Protected routes use `Authorization: Bearer <token>`. Passwords use salted scrypt. Random session tokens are stored as SHA-256 digests server-side, expire after seven days and are revoked on logout.
+Send JSON to `/api/auth/signup` or `/api/auth/login`. The returned token works as `Authorization: Bearer <token>`. The browser uses an HttpOnly same-site cookie. `GET /api/matches` returns the server's next open prediction coordinates. Use match ID `demo`.
 
-| Method | Path | Input or result |
-| --- | --- | --- |
-| GET | /api/health | {"status":"ok"} |
-| POST | /api/auth/signup | email, password, name → token, user |
-| POST | /api/auth/login | email, password → token, user |
-| POST | /api/auth/logout | Signed-in fan |
-| GET | /api/matches | matches array with current state and next prediction coordinates |
-| GET | /api/matches/demo | match and current innings balls |
-| GET | /api/matches/demo/balls?since=10 | All balls with seq greater than 10, ascending |
-| POST | /api/matches/demo/predictions | Signed-in fan, innings, over, bucket |
-| GET | /api/matches/demo/predictions | Signed-in fan's last ten picks |
-| GET | /api/matches/demo/leaderboard | Top 100 by cumulative points |
-| GET / POST | /api/matches/demo/chat | Last 60 messages or authenticated text up to 280 characters |
-| POST | /api/matches/demo/ask | question → answer |
-| POST | /api/matches/demo/simulate | Admin only |
+Connect to `/ws?matchId=demo&since=0` over WS or WSS. Only messages with `type: "ball"` advance the cursor. Sync, chat, board, summary and commentary frames carry separate updates. HTTP replay uses `GET /api/matches/demo/balls?since=10` with an exclusive cursor. The full HTTP schema is in [OpenAPI](docs/openapi.json).
 
-Connect to `/ws?matchId=demo&since=10` using ws or wss. A ball frame contains type, seq, innings, over, ball, legal, overs, runs, score, wickets, rate, commentary and player fields. Filter by type. Other frames include sync, commentary, chat, board and summary. Only ball events advance the cursor.
-
-## Walkthrough
-
-**How does a fan recover?** The client stores the current innings and cursor together. A socket starts outside live fan-out. The server reads committed rows in sequence order, 128 at a time, checking backpressure and yielding between pages. Once the cursor reaches the current head, the synchronous sync send and live registration occur in one event-loop turn. The client ignores duplicates and fetches a fresh snapshot on a gap. Server restarts retain the sequence in SQLite.
-
-**How are picks locked?** Innings IDs increase across games. Overs are one-based and the API returns the exact open pair in match.next. The first delivery, even a wide, closes that over. A database primary key enforces one entry per user and over. The closing ball and points commit together. Buckets are 0-5, 6-10 and 11+. An exact match earns 10 points, a neighboring bucket earns 3, otherwise 0. Short final overs count and unplayed picks are void.
-
-**Can AI invent stats?** The model can select a supported question intent. The server calculates each answer from a stored innings snapshot. Unknown intents return a refusal. Commentary has an immediate factual line, with an optional asynchronous vocabulary-checked update keyed by seq. Three highlights come from precomputed facts. Chat attempts are limited to five per user per rolling ten seconds, including blocked attempts. Abuse returns 422 and excess attempts return 429.
-
-**What breaks at 100,000 fans?** A single process faces socket memory, outgoing bandwidth and event-loop pressure. Synchronous SQLite work, scoring many picks and reconnect bursts compete with broadcast. This version is single-instance. For scale, separate the sole match writer, persist events and a transactional outbox in Postgres, use Redis pub/sub for live gateway distribution and keep durable replay for gaps. Partition gateways by match and fan group, share rate limits, batch scoring, cache score snapshots and load-test reconnect storms. Monitor p99 event delay, pending socket bytes, database lag and model quotas.
-
-## Project map
-
-- `game.js` contains the simulator, scorecard aggregation and scoring rules.
-- `server.js` owns persistence, sessions, HTTP routes and ordered WebSocket delivery.
-- `ai.js` implements the model adapter, output constraints and offline fallbacks.
-- `public/` contains the browser client, original stadium artwork, manifest and service worker. Inter, Barlow Condensed and Lucide are served from installed dependencies.
+**Operational limits.** Local tests measure loopback latency. Public network timing, actual LLM behavior and push delivery depend on the deployed services. The rules model a simplified T20 with simulated players and lineups. The app does not ingest official scores.

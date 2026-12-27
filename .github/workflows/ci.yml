@@ -1,0 +1,38 @@
+name: Krikbuzz checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npx playwright install --with-deps chromium
+      - run: npm run preview
+      - run: npm audit --omit=dev --audit-level=high
+  distributed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      POSTGRES_PASSWORD: ephemeral_ci_password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: docker compose up -d --build --wait
+      - run: |
+          curl --retry 12 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:3101/api/ready
+          curl --retry 12 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:3102/api/ready
+          npm run cluster
+      - if: always()
+        run: docker compose down
