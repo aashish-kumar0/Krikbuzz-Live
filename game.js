@@ -12,14 +12,48 @@ export function delivery(prev, outcome) {
   const target = team ? (fresh ? prev.score + 1 : prev.target) : null;
   const p = fresh ? { legal: 0, score: 0, wickets: 0, a: 0, b: 1 } : prev;
   const over = Math.floor(p.legal / 6) + 1;
-  const x =
-    outcome ??
-    [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 2, 4, 4, 4, 6, "W", "Wd", "Nb"][
-      Math.floor(Math.random() * 22)
-    ];
-  const extra = x === "Wd" || x === "Nb",
-    wicket = x === "W",
-    runs = Number(x) || (extra ? 1 : 0);
+  const phase =
+    over <= 6 ? "Powerplay" : over >= 16 ? "Death overs" : "Middle overs";
+  const pressure = target && target - p.score > (120 - p.legal) * 1.8;
+  const attacking = pressure || over >= 16 || (over <= 6 && p.wickets < 3);
+  const outcomes = [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    4,
+    4,
+    6,
+    "W",
+    "Wd",
+    ...(attacking ? [4, 6, "W", 1] : [0, 1, 1, 2]),
+  ];
+  const rare = ["Nb", "Nb1", "Nb4", "Nb6", "B", "Lb", "Lb", "B"];
+  const choices = Math.random() < 0.035 ? rare : outcomes;
+  let x = outcome ?? choices[Math.floor(Math.random() * choices.length)];
+  const freeHit = !!p.nextFreeHit;
+  if (freeHit && x === "W") x = 0;
+  const noBall = String(x).startsWith("Nb"),
+    bye = x === "B" || x === "Lb";
+  const extra = x === "Wd" || noBall,
+    wicket = x === "W";
+  const batRuns = noBall ? Number(String(x).slice(2)) : Number(x) || 0;
+  const extraRuns = Number(extra || bye),
+    runs = batRuns + extraRuns;
+  const dismissal = wicket
+    ? ["caught", "bowled", "lbw"][Math.floor(Math.random() * 3)]
+    : null;
   const legal = p.legal + Number(!extra),
     score = p.score + runs,
     wickets = p.wickets + Number(wicket);
@@ -27,7 +61,7 @@ export function delivery(prev, outcome) {
   const end = legal === 120 || wickets === 10 || (!!target && score >= target);
   let { a, b } = p;
   if (wicket && wickets < 10) a = wickets + 1;
-  if (!extra && runs % 2) [a, b] = [b, a];
+  if ((batRuns + Number(bye)) % 2) [a, b] = [b, a];
   if (complete) [a, b] = [b, a];
   const batter = teams[team][p.a],
     bowler = teams[1 - team][6 + ((over - 1) % 5)];
@@ -42,9 +76,42 @@ export function delivery(prev, outcome) {
       "Wicket! " + batter + " departs.",
     ],
     Wd: ["Wide. One extra."],
-    Nb: ["No ball. One extra."],
+    Nb: ["No ball. One extra and a free hit to come."],
+    Nb1: ["No ball and a single. Two added."],
+    Nb4: ["No ball and FOUR! Five added."],
+    Nb6: ["SIX off a no ball! Seven added."],
+    B: ["One bye. The batters change ends."],
+    Lb: ["A leg bye. One added to the total."],
   }[x];
+  if (wicket)
+    lines.push(batter + " is out " + dismissal + " off " + bowler + ".");
+  if (complete)
+    lines.push(
+      "Over " +
+        over +
+        " closes with " +
+        ((p.over === over ? p.overRuns : 0) + runs) +
+        " runs.",
+    );
+  if (!extra && !bye && !wicket && batRuns > 0)
+    lines.push(
+      batter +
+        " adds " +
+        batRuns +
+        ". The score moves to " +
+        score +
+        "/" +
+        wickets +
+        ".",
+    );
   return {
+    phase,
+    freeHit,
+    nextFreeHit: noBall || (freeHit && extra),
+    batRuns,
+    extraRuns,
+    dismissal,
+    bye,
     type: "ball",
     seq: (prev?.seq || 0) + 1,
     innings,
@@ -72,7 +139,7 @@ export function delivery(prev, outcome) {
     nonStriker: teams[team][b],
     bowler,
     lines,
-    commentary: lines[0],
+    commentary: lines[((prev?.seq || 0) + 1) % lines.length],
     time: Date.now(),
   };
 }
@@ -88,13 +155,44 @@ export function stats(balls) {
       if (!map.has(n))
         map.set(n, { name: n, runs: 0, balls: 0, fours: 0, sixes: 0 });
     let s = map.get(b.batter);
+    const runs = b.batRuns ?? (b.extra ? 0 : b.runs);
+    s.runs += runs;
+    if (runs === 4) s.fours++;
+    if (runs === 6) s.sixes++;
     if (!b.extra) {
       s.balls++;
-      s.runs += b.runs;
-      if (b.runs === 4) s.fours++;
-      if (b.runs === 6) s.sixes++;
+
       if (b.wicket) s.out = true;
     }
   }
   return [...map.values()];
+}
+export function analysis(balls) {
+  const bowlers = new Map(),
+    falls = [];
+  let partnership = 0;
+  for (const v of balls) {
+    const s = bowlers.get(v.bowler) || {
+      name: v.bowler,
+      legal: 0,
+      runs: 0,
+      wickets: 0,
+    };
+    s.legal += Number(!v.extra);
+    s.runs += v.bye ? 0 : v.runs;
+    s.wickets += Number(v.wicket);
+    bowlers.set(v.bowler, s);
+    if (v.wicket) {
+      falls.push(
+        v.score + "–" + v.wickets + " (" + v.batter + ", " + v.overs + ")",
+      );
+      partnership = 0;
+    } else partnership += v.runs;
+  }
+  return {
+    bowlers: [...bowlers.values()],
+    falls,
+    partnership,
+    extras: balls.reduce((n, v) => n + (v.extraRuns ?? Number(v.extra)), 0),
+  };
 }

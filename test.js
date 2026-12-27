@@ -1,5 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+const isolatedEnv = { ...process.env };
+for (const k of [
+  "DATABASE_URL",
+  "REDIS_URL",
+  "VERCEL",
+  "MATCH_IDS",
+  "VAPID_PUBLIC_KEY",
+  "VAPID_PRIVATE_KEY",
+  "VAPID_SUBJECT",
+])
+  delete isolatedEnv[k];
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { WebSocket } from "ws";
@@ -17,7 +28,10 @@ test("provider responses are constrained to stored facts", async (t) => {
   );
   const b = delivery(null, 4);
   output = "India have 999 runs";
-  assert.equal(await ai.ask("What's the score?", [b]), "India are 4/0 after 0.1 overs.");
+  assert.equal(
+    await ai.ask("What's the score?", [b]),
+    "India are 4/0 after 0.1 overs.",
+  );
   assert.match(await ai.ask("Who is the umpire?", [b]), /only answer/);
   assert.ok(b.lines.includes(await ai.callBall(b)));
   output = "score";
@@ -52,14 +66,18 @@ test(
   "auth, moderation, scoring contract and fifty live sockets",
   { timeout: 25000 },
   async (t) => {
-    const proc = spawn(
-      process.execPath,
-      ["--experimental-sqlite", "server.js"],
-      {
-        env: { ...process.env, PORT: "0", DB: ":memory:", AI_KEY: "" },
-        stdio: ["ignore", "pipe", "inherit"],
+    const proc = spawn(process.execPath, ["server.js"], {
+      env: {
+        ...isolatedEnv,
+        NODE_ENV: "test",
+        ROLE: "all",
+        PORT: "0",
+        DB: ":memory:",
+        AI_KEY: "",
+        AUTO_MIGRATE: "true",
       },
-    );
+      stdio: ["ignore", "pipe", "inherit"],
+    });
     t.after(() => proc.kill());
     const port = String((await once(proc.stdout, "data"))[0])
       .trim()

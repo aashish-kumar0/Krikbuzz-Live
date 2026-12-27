@@ -1,17 +1,50 @@
 import { chromium } from "@playwright/test";
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+import assert from "node:assert/strict";
+const browser = await chromium.launch({
+  channel: process.platform === "win32" ? "msedge" : undefined,
+  headless: true,
+});
+const isolatedEnv = { ...process.env };
+for (const k of [
+  "DATABASE_URL",
+  "REDIS_URL",
+  "VERCEL",
+  "MATCH_IDS",
+  "VAPID_PUBLIC_KEY",
+  "VAPID_PRIVATE_KEY",
+  "VAPID_SUBJECT",
+])
+  delete isolatedEnv[k];
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-const server = spawn(process.execPath, ["--experimental-sqlite", "server.js"], {
-  env: { ...process.env, PORT: "0", DB: ":memory:", AI_KEY: "" },
+const server = spawn(process.execPath, ["server.js"], {
+  env: {
+    ...isolatedEnv,
+    NODE_ENV: "test",
+    ROLE: "all",
+    PORT: "0",
+    DB: ":memory:",
+    AI_KEY: "",
+    AUTO_MIGRATE: "true",
+  },
 });
 try {
-  const port = String((await once(server.stdout, "data"))[0])
+  const port = String(
+    (
+      await Promise.race([
+        once(server.stdout, "data"),
+        once(server, "exit").then(() => {
+          throw Error("Preview failed to start");
+        }),
+      ])
+    )[0],
+  )
     .trim()
     .split(" ")
     .at(-1);
   const page = await browser.newPage();
-  page.on("pageerror", (e) => console.log(e.message));
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => console.log(m.text()));
   await page.goto("http://127.0.0.1:" + port);
   page.setDefaultTimeout(5000);
@@ -43,7 +76,14 @@ try {
   await page.context().setOffline(true);
   await page.reload();
   await page.click("[data-view=card]", { timeout: 4000 });
-  console.log("Offline", await page.locator("#card").innerText());
+  await page.waitForSelector("#card table");
+  assert.match(await page.locator("#card").innerText(), /Bowling/);
+  await page.context().setOffline(false);
+  await page.waitForFunction(
+    () => document.querySelector("#live").textContent === "Live",
+  );
+  assert.deepEqual(errors, []);
+  console.log("Browser flow including offline reload and reconnect passed.");
 } finally {
   server.kill();
   await browser.close();

@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: krikbuzz
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres -d krikbuzz"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  worker:
+    build: .
+    environment: &base
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/krikbuzz
+      REDIS_URL: redis://redis:6379
+      ROLE: worker
+      AI_KEY: ${AI_KEY:-}
+      AI_URL: ${AI_URL:-https://api.groq.com/openai/v1/chat/completions}
+      AI_MODEL: ${AI_MODEL:-llama-3.1-8b-instant}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","node","scripts/worker-health.js"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+  gateway:
+    build: .
+    environment:
+      <<: *base
+      AUTO_MIGRATE: "false"
+      ROLE: gateway
+    depends_on:
+      worker: {condition: service_healthy}
+    ports: ["127.0.0.1:3101:3000"]
+  second:
+    build: .
+    environment:
+      <<: *base
+      AUTO_MIGRATE: "false"
+      ROLE: gateway
+    depends_on:
+      worker: {condition: service_healthy}
+    ports: ["127.0.0.1:3102:3000"]
+volumes:
+  data:

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run vercel-build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/ws", "destination": "/api/krikbuzz" },
+    { "source": "/api/:path*", "destination": "/api/krikbuzz?route=:path*" }
+  ],
+  "daemons": {
+    "simulator": {
+      "root": ".",
+      "entrypoint": "Dockerfile.worker",
+      "instances": { "iad1": 1 }
+    }
+  }
+}

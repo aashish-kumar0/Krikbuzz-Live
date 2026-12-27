@@ -4,3 +4,6 @@ node_modules/
 test-results/
 *.log
 preview*.png
+dist/
+.env.*
+!.env.example

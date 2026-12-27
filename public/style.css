@@ -754,3 +754,6 @@ summary {
     padding: 0 8px;
   }
 }
+#alerts.subscribed {
+  color: #ea501e;
+}

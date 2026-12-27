@@ -3,23 +3,54 @@
   "version": "1.0.0",
   "main": "server.js",
   "scripts": {
-    "test": "node --experimental-sqlite --test test.js",
-    "start": "node --experimental-sqlite server.js"
+    "test": "node --test test.js tests/*.test.js",
+    "start": "node server.js",
+    "build": "node build.js",
+    "lint": "eslint . && tsc",
+    "preview": "node preview.mjs",
+    "dev": "node --watch server.js",
+    "vercel-build": "node scripts/migrate.js && node build.js",
+    "migrate": "node scripts/migrate.js",
+    "check": "npm run lint && npm run build && npm test",
+    "cluster": "node scripts/cluster.mjs",
+    "prestart": "node build.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": "",
+  "description": "Live T20 simulator, ordered WebSocket replay and grounded cricket analytics",
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
     "@fontsource/barlow-condensed": "^6.0.1",
+    "cookie-parser": "^1.4.7",
     "express": "^5.3.0",
+    "idb-keyval": "^6.3.0",
+    "ioredis": "^6.2.0",
+    "knex": "^3.3.0",
     "lucide": "^1.96.0",
-    "ws": "^8.23.4"
+    "pg": "^8.23.1",
+    "sqlite3": "^6.0.1",
+    "web-push": "^4.0.0",
+    "ws": "^8.23.4",
+    "zod": "^4.6.7"
   },
   "type": "module",
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
-    "prettier": "^3.10.3"
-  }
+    "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "tar": "^8.2.2"
+  },
+  "engines": {
+    "node": ">=22.15"
+  },
+  "private": true
 }
