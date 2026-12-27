@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#0a1c32" />
+    <title>Krikbuzz Live · India v Australia</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="icon" href="/mark.svg" />
+    <link rel="manifest" href="/manifest.json" />
+    <script src="/icons.js" defer></script>
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <a href="/" class="logo"
+          ><img src="mark.svg" alt="" />Krikbuzz<span>Live</span></a
+        >
+        <nav>
+          <a class="active" href="#centre"
+            ><i data-lucide="radio"></i>Match centre</a
+          ><button id="ranks"><i data-lucide="trophy"></i>Leaderboard</button>
+        </nav>
+        <button id="mobileRanks" aria-label="Leaderboard">
+          <i data-lucide="trophy"></i></button
+        ><button id="alerts" aria-label="Wicket alerts" title="Wicket alerts">
+          <i data-lucide="bell"></i></button
+        ><button id="account">Sign in</button>
+      </div>
+    </header>
+    <main class="wrap" id="centre">
+      <section class="panel">
+        <div id="hero">
+          <div class="meta">
+            <strong id="live">Connecting</strong> T20 International
+            <span>•</span> <small>Wankhede Stadium, Mumbai</small>
+          </div>
+          <div id="score" aria-live="polite">Loading score…</div>
+          <div class="demo">Match simulation</div>
+        </div>
+        <div id="over" class="row">Waiting for the first ball…</div>
+      </section>
+      <div class="grid">
+        <section class="panel left">
+          <div class="tabs">
+            <button class="active" data-view="feed">
+              <i data-lucide="list"></i>Commentary</button
+            ><button data-view="card">
+              <i data-lucide="table-2"></i>Scorecard</button
+            ><button data-view="chat">
+              <i data-lucide="messages-square"></i>Fan chat
+            </button>
+          </div>
+          <details id="summary" hidden></details>
+          <div id="feed"></div>
+          <div id="card" hidden></div>
+          <div id="chat" hidden>
+            <div id="messages" aria-live="polite"></div>
+            <form id="send">
+              <input
+                required
+                maxlength="280"
+                placeholder="Join the conversation…"
+                aria-label="Message"
+              /><button aria-label="Send message">
+                <i data-lucide="send"></i>
+              </button>
+            </form>
+          </div>
+        </section>
+        <aside>
+          <section class="panel pad" id="predict">
+            <h2>
+              <i data-lucide="crosshair"></i>Predict the over
+              <button id="rules" aria-label="Prediction rules">
+                <i data-lucide="circle-help"></i>
+              </button>
+            </h2>
+            <p id="question"></p>
+            <div class="buckets">
+              <button data-pick="0-5">0–5</button
+              ><button data-pick="6-10">6–10</button
+              ><button data-pick="11+">11+</button>
+            </div>
+            <div class="foot">
+              <i data-lucide="lock-keyhole"></i
+              ><span id="lock">Waiting for score</span><b id="pts"></b>
+            </div>
+          </section>
+          <section class="panel pad" id="ai">
+            <h2><i data-lucide="sparkles"></i>Ask the match</h2>
+            <div id="answer" role="status">
+              Ask about this innings in plain English.
+            </div>
+            <div class="chips">
+              <button>Who's the top scorer?</button><button>Last ball?</button>
+            </div>
+            <form id="ask">
+              <input
+                required
+                maxlength="300"
+                aria-label="Match question"
+                placeholder="Ask a question…"
+              /><button type="button" id="mic" aria-label="Voice question">
+                <i data-lucide="mic"></i></button
+              ><button aria-label="Ask"><i data-lucide="arrow-up"></i></button>
+            </form>
+          </section>
+        </aside>
+      </div>
+    </main>
+    <dialog id="box">
+      <button id="close" aria-label="Close"><i data-lucide="x"></i></button>
+      <div id="body"></div>
+    </dialog>
+    <div id="notice" role="status"></div>
+  </body>
+</html>
