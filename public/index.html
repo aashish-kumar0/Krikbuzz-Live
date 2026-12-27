@@ -31,7 +31,9 @@
     </header>
     <main class="wrap" id="centre">
       <section class="fixtures" aria-label="Cricket schedule">
-        <div class="fixture-head"><h2>Upcoming matches</h2><button id="browse">Schedule &amp; series →</button><button id="prevFixture" aria-label="Previous matches">←</button><button id="nextFixture" aria-label="Next matches">→</button></div>
+        <div class="fixture-head"><h2>Real matches</h2><button id="browse">Schedule &amp; series →</button><button id="prevFixture" aria-label="Previous matches">←</button><button id="nextFixture" aria-label="Next matches">→</button></div>
+        <div id="sections"></div>
+        <small id="fresh">Checking ESPN scores…</small>
         <div id="rail"></div>
       </section>
       <dialog id="schedule" aria-labelledby="schedule-title">
@@ -42,7 +44,7 @@
           <button id="saved" aria-pressed="false">★ Saved</button>
         </div>
         <div id="fixtures"></div>
-        <small>Selected fixtures · Dates local to the venue · Updated 27 Dec 2026. Check schedules on <a href="https://www.cricbuzz.com/cricket-schedule/upcoming-series/all">Cricbuzz</a> or the <a href="https://www.icc-cricket.com/news/india-announce-schedule-for-blockbuster-home-season">ICC</a>.</small>
+        <small id="source">Scores and fixtures from <a href="https://www.espncricinfo.com/">ESPNcricinfo</a> · Times in IST · Coverage varies by competition.</small>
       </dialog>
       <section class="panel">
         <div id="hero">
@@ -85,7 +87,14 @@
             </div>
             <div id="deliveries" role="region" aria-label="Ball-by-ball commentary" tabindex="0"></div>
           </div>
-          <div id="card" hidden></div>
+          <div id="card" hidden>
+            <div class="match-choice"><strong>Scorecard</strong><select id="whichMatch" aria-label="Choose match"><option value="current">Current match</option><option value="previous">Previous match</option></select></div>
+            <div id="inningsTabs" role="group" aria-label="Batting team">
+              <button type="button" data-team="0"></button>
+              <button type="button" data-team="1"></button>
+            </div>
+            <div id="inningsBody"></div>
+          </div>
           <div id="charts" hidden></div>
           <div id="chat" hidden>
             <div id="messages" aria-live="polite"></div>

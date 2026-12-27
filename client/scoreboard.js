@@ -1,4 +1,5 @@
 import { $, esc } from "./dom.js";
+import { request } from "./api.ts";
 import { analysis, stats } from "../game.js";
 function dot(b) {
   return (
@@ -96,15 +97,117 @@ export function panel(balls, view) {
   if (view === "charts") charts(balls, b);
   if (view === "feed") commentary(balls, b);
   if (view !== "card") return;
+  scorecards(balls, b);
+}
+
+let currentInnings, selectedTeam, archive, loading, failed;
+function scorecards(balls, b) {
+  const choice = $("whichMatch"),
+    body = $("inningsBody");
+  const first = b.innings - b.team;
+  if (currentInnings !== b.innings) {
+    currentInnings = b.innings;
+    choice.value = "current";
+    choice.hidden = first === 1;
+    selectedTeam = b.team;
+    archive = undefined;
+    loading = failed = false;
+  }
+  const previous = choice.value === "previous";
+  const start = first - (previous ? 2 : 0);
+  const names = ["India", "Australia"];
+  const render = () => scorecards(balls, balls.at(-1));
+  choice.onchange = () => {
+    selectedTeam = choice.value === "previous" ? 1 : b.team;
+    render();
+  };
+  if (!archive && !loading && !failed && (previous || b.team)) {
+    loading = true;
+    // Fetch the preceding three innings once, including extras.
+    const end = balls[0].seq - 1;
+    const earliest = Math.max(1, first - 2);
+    async function history() {
+      let since = Math.max(0, end - 450);
+      while (true) {
+        const data = await request("/balls?since=" + since);
+        const rows = data.balls.filter((v) => v.seq <= end);
+        if (
+          !since ||
+          rows[0]?.innings < earliest ||
+          (rows[0]?.over === 1 &&
+            rows[0]?.ball === 1 &&
+            rows[0]?.innings === earliest)
+        )
+          return rows;
+        since = Math.max(0, since - 150);
+      }
+    }
+    history()
+      .then((rows) => {
+        if (currentInnings === b.innings) archive = rows;
+      })
+      .catch(() => {
+        if (currentInnings === b.innings) failed = true;
+      })
+      .finally(() => {
+        if (currentInnings === b.innings) {
+          loading = false;
+          render();
+        }
+      });
+  }
+  const sides = names.map((name, i) => {
+    const n = start + i;
+    const rows =
+      n === b.innings ? balls : archive?.filter((v) => v.innings === n);
+    const last = rows?.at(-1);
+    const btn = $("inningsTabs").children[i];
+    btn.setAttribute("aria-pressed", String(selectedTeam === i));
+    btn.innerHTML =
+      '<span class="flag ' +
+      (i ? "aus" : "ind") +
+      '"></span><span>' +
+      name +
+      "<small>" +
+      (last
+        ? last.score + "/" + last.wickets + " · " + last.overs + " ov"
+        : n > b.innings
+          ? "Yet to bat"
+          : loading
+            ? "Loading…"
+            : "Unavailable") +
+      "</small></span>";
+    btn.onclick = () => {
+      selectedTeam = i;
+      render();
+    };
+    return rows;
+  });
+  const rows = sides[selectedTeam];
+  if (rows?.length) return inningsTable(rows, rows.at(-1));
+  if (start + selectedTeam > b.innings) {
+    body.innerHTML =
+      "<p>Australia will bat after India’s innings. Their bowling figures are on India’s scorecard.</p>";
+  } else if (loading) body.textContent = "Loading scorecard…";
+  else {
+    body.innerHTML = "<p>Couldn’t load this innings.</p><button>Retry</button>";
+    body.querySelector("button").onclick = () => {
+      failed = false;
+      archive = undefined;
+      render();
+    };
+  }
+}
+function inningsTable(balls, b) {
   const { bowlers, falls, partnership, extras } = analysis(balls);
-  $("card").innerHTML =
+  $("inningsBody").innerHTML =
     "<table><tr><th>Batting</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr>" +
     stats(balls)
       .map(
         (s) =>
           "<tr><td>" +
           s.name +
-          (s.out ? " · out" : s.name === b.striker ? " *" : "") +
+          (s.out ? " · out" : !b.end && s.name === b.striker ? " *" : "") +
           "</td><td><b>" +
           s.runs +
           "</b></td><td>" +

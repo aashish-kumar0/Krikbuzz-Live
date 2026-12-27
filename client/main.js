@@ -229,14 +229,17 @@ follow({
   status: live,
   update(data, b) {
     balls = data;
+    if (last() && Number($("summary").dataset.innings) < last().innings - last().team)
+      $("summary").hidden = true;
     scoreboard(balls);
     predict();
     panel(balls, view);
     if (b?.wicket) notify(b).catch(() => notice("Alert unavailable"));
   },
   message(m) {
-    if (m.summary) {
+    if (m.summary && (!last() || m.summary.innings >= last().innings - last().team)) {
       const s = m.summary;
+      $("summary").dataset.innings = s.innings;
       $("summary").hidden = false;
       $("summary").innerHTML =
         "<summary>" +

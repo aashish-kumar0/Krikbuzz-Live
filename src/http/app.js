@@ -1,4 +1,5 @@
 import express from "express";
+import { cricketRoutes } from "./cricket.js";
 import cookies from "cookie-parser";
 import { config } from "../config.js";
 import { authRoutes } from "./auth.js";
@@ -52,6 +53,7 @@ export function httpApp(app, db, bus, sim) {
       return res.sendStatus(403);
     res.json(metrics);
   });
+  cricketRoutes(app);
   authRoutes(app);
   routes(app, db, sim);
   app.use(express.static("dist", { index: "index.html" }));

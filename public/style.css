@@ -1065,3 +1065,88 @@ main {
     display: none;
   }
 }
+#sections {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 6px 0 8px;
+}
+#sections button {
+  font-size: 12px;
+  background: white;
+  border: 1px solid #d0ddeb;
+  border-radius: 16px;
+  padding: 7px 12px;
+}
+#sections [aria-pressed="true"] {
+  background: #102039;
+  color: white;
+  border-color: #102039;
+}
+#sections [data-section="in"]:before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff5047;
+}
+#fresh {
+  font-size: 11px;
+  color: #52667c;
+}
+#rail .fixture-info {
+  grid-template-rows: auto;
+  align-content: start;
+}
+.fixture-info strong {
+  font-size: 12px;
+  color: #084f97;
+}
+.fixture-info .detail {
+  font-size: 12px;
+  color: #087154;
+  font-weight: 600;
+}
+#series {
+  max-width: min(100%, 230px);
+}
+@media (max-width: 760px) {
+  #sections button {
+    padding: 6px;
+    font-size: 11px;
+    gap: 3px;
+  }
+  #sections {
+    gap: 4px;
+  }
+  #series {
+    max-width: 100%;
+  }
+}
+
+.left:has(#card:not([hidden])) #summary {display:none}
+.match-choice,#inningsTabs {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+#inningsTabs button {flex:1;justify-content:flex-start;text-align:left;background:#f5f8fc;border:1px solid #dce4ef;padding:12px;border-radius:12px}
+#inningsTabs button[aria-pressed=true]{background:#0d2645;color:white;border-color:#0d2645;box-shadow:inset 0 -3px #f65b26}
+#inningsTabs small {display:block;font-weight:500;margin-top:4px;font-size:12px;opacity:.85}
+#inningsTabs .flag {flex-shrink:0}
+#inningsBody p {line-height:1.6}
+.match-choice select,.feed-tools select,.filters select {border:1px solid #d4dfeb;background:#f6f9fd;color:#152d49;border-radius:9px;padding:9px 10px;font:600 13px Inter;cursor:pointer}
+select:focus-visible {outline:2px solid #2278ca;outline-offset:2px}
+@supports (appearance:base-select) {
+ select,select::picker(select) {appearance:base-select}
+ select::picker(select){margin-block:5px;background:white;color:#18304d;border:1px solid #d8e1ee;border-radius:13px;box-shadow:0 12px 36px #0e29432b;padding:5px;max-height:min(320px,45svh);min-width:154px;max-width:94vw;scrollbar-width:thin;scrollbar-color:#bdcbdb transparent;overscroll-behavior:contain}
+ select::picker-icon{color:#48637e;margin-left:6px}
+ select:open::picker-icon{rotate:180deg}
+ select option {padding:10px 12px;border-radius:8px;font:500 13px Inter;cursor:pointer;white-space:normal}
+ select option::checkmark {order:1;margin-left:auto;color:#1460a4}
+ select option:checked {background:#e6f1ff;color:#104c8d;font-weight:700}
+ select option:hover,select option:focus-visible {background:#f0f5fa;outline:1px solid #dbe6f2}
+}
+@media(max-width:480px){
+ #card {padding:12px}
+ #inningsTabs button {padding:10px 7px;font-size:13px;gap:6px}
+ #inningsTabs small {font-size:11px}
+ #inningsTabs .flag {width:22px;height:15px}
+ .feed-tools select {font-size:12px;padding:9px 6px}
+}

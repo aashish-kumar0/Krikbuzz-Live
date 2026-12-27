@@ -1,4 +1,4 @@
-import { $ } from "./dom.js";
+import { $, esc } from "./dom.js";
 
 // Venue-local dates, from the linked Cricbuzz schedule and ICC home-season release.
 const series = [
@@ -43,63 +43,95 @@ const series = [
     ]),
   ],
 ];
-const matches = series
-  .flatMap(([name, format, rows]) =>
-    rows.map(([date, a, b, city, n]) => ({
-      name,
-      format,
-      date,
-      city,
-      n,
-      teams: a + " vs " + b,
-      id: date + "-" + format + "-" + n,
-      label: new Date(date).toLocaleDateString("en-GB", {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        timeZone: "UTC",
-      }),
-    })),
-  )
-  .sort((a, b) => a.date.localeCompare(b.date));
-const favorites = new Set();
-try {
-  for (const id of JSON.parse(localStorage.getItem("fixture-stars") || "[]"))
-    favorites.add(id);
-} catch {
-  /* Private browsing */
-}
-const seriesFilter = $("series"),
+const curated = series.flatMap(([name, format, rows]) =>
+  rows.map(([date, a, b, city, n]) => ({
+    name,
+    format,
+    date,
+    city,
+    n,
+    teams: a + " vs " + b,
+    id: date + "-" + format + "-" + n,
+    label: new Date(date).toLocaleDateString("en-GB", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }),
+  })),
+);
+const sections = {
+  in: "Live",
+  pre: "Upcoming",
+  post: "Results",
+  series: "Tournaments",
+};
+const strip = $("rail"),
+  dialog = $("schedule"),
+  filter = $("series"),
   format = $("format"),
-  saved = $("saved"),
-  dialog = $("schedule");
-seriesFilter.add(new Option("All series", ""));
-for (const [name] of series) seriesFilter.add(new Option(name, name));
-function upcoming() {
-  const today = new Date().toLocaleDateString("sv-SE", {
-    timeZone: "Asia/Kolkata",
-  });
-  return matches.filter((m) => m.date >= today);
+  saved = $("saved");
+const zone = "Asia/Kolkata";
+const localDay = (d) =>
+  new Date(d).toLocaleDateString("sv-SE", { timeZone: zone });
+const attr = (s) => esc(s).replaceAll('"', "&quot;");
+const store = new Map();
+let favorites = new Set(),
+  current = "pre",
+  picked = false,
+  matches = [],
+  active = [],
+  busy = false;
+try {
+  favorites = new Set(
+    JSON.parse(localStorage.getItem("fixture-stars") || "[]"),
+  );
+  for (const m of JSON.parse(localStorage.getItem("saved-games") || "[]"))
+    store.set(m.id, m);
+} catch {
+  /* Optional local storage */
+}
+function save() {
+  try {
+    localStorage.setItem("fixture-stars", JSON.stringify([...favorites]));
+    localStorage.setItem(
+      "saved-games",
+      JSON.stringify([...store.values()].filter((m) => favorites.has(m.id))),
+    );
+  } catch {
+    /* Keep selections in memory */
+  }
 }
 function card(m) {
-  return `<span class="fixture-info"><small><em>${m.format}</em> ${m.label} · ${m.city}</small><b>${m.teams}</b><small>${m.name} · Match ${m.n}</small></span>`;
+  const scores = (m.scores || [])
+    .map(([team, score]) => esc(team + " " + score))
+    .join(" · ");
+  return `<span class="fixture-info"><small><em>${esc(m.format)}</em> ${esc(m.label)}</small><b>${esc(m.teams)}</b>${scores ? `<strong>${scores}</strong>` : ""}<small>${esc(m.name)} · ${esc(m.title || "Match " + m.n)}</small><span class="detail">${esc(m.state === "pre" ? m.city || m.summary : m.summary)}${m.start ? "" : " · Curated"}</span></span>`;
 }
 function calendar(m) {
   const stamp = (d) => d.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
   const end = new Date(m.date);
   end.setUTCDate(end.getUTCDate() + (m.format === "Test" ? 5 : 1));
+  const clean = (s) =>
+    String(s)
+      .replace(/[\r\n]/g, " ")
+      .replace(/[\\,;]/g, "\\$&");
   const data = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//Krikbuzz//Fixtures//EN",
     "BEGIN:VEVENT",
-    "UID:" + m.id + "@krikbuzz-live-india.vercel.app",
+    "UID:" + clean(m.id) + "@krikbuzz-live-india.vercel.app",
     "DTSTAMP:" + stamp(new Date()),
-    "DTSTART;VALUE=DATE:" + m.date.replaceAll("-", ""),
-    "DTEND;VALUE=DATE:" + stamp(end).slice(0, 8),
-    "SUMMARY:" + m.teams + " - " + m.format + " " + m.n,
-    "LOCATION:" + m.city,
-    "DESCRIPTION:" + m.name,
+    ...(m.start
+      ? ["DTSTART:" + stamp(new Date(m.start))]
+      : [
+          "DTSTART;VALUE=DATE:" + m.date.replaceAll("-", ""),
+          "DTEND;VALUE=DATE:" + stamp(end).slice(0, 8),
+        ]),
+    "SUMMARY:" + clean(m.teams + " - " + m.format),
+    "LOCATION:" + clean(m.city),
+    "DESCRIPTION:" + clean(m.name),
     "END:VEVENT",
     "END:VCALENDAR",
     "",
@@ -108,48 +140,73 @@ function calendar(m) {
 }
 function draw() {
   const only = saved.getAttribute("aria-pressed") === "true";
-  const list = (only ? matches : upcoming()).filter(
+  const list = (
+    only ? [...store.values()].filter((m) => favorites.has(m.id)) : matches
+  ).filter(
     (m) =>
-      (!only || favorites.has(m.id)) &&
-      (!format.value || format.value === m.format) &&
-      (!seriesFilter.value || seriesFilter.value === m.name),
+      (!format.value || m.format === format.value) &&
+      (!filter.value || filter.value === m.name),
   );
   $("fixtures").innerHTML =
     list
       .map(
         (m) =>
-          `<div class="fixture-item">${card(m)}<div><button data-star="${m.id}" aria-label="Save ${m.teams} ${m.label}" aria-pressed="${favorites.has(m.id)}">${favorites.has(m.id) ? "★ Saved" : "☆ Save"}</button><a href="${calendar(m)}" download="${m.id}.ics">+ Calendar</a></div></div>`,
+          `<div class="fixture-item">${card(m)}<div><button data-star="${attr(m.id)}" aria-pressed="${favorites.has(m.id)}">${favorites.has(m.id) ? "★ Saved" : "☆ Save"}</button>${m.state === "pre" ? `<a href="${calendar(m)}" download="${attr(m.id)}.ics">+ Calendar</a>` : ""}</div></div>`,
       )
       .join("") || "<p>No matches in this selection.</p>";
 }
 function open(name = "") {
-  seriesFilter.value = name;
+  filter.value = name;
   format.value = "";
   saved.setAttribute("aria-pressed", "false");
   draw();
   dialog.showModal();
   $("fixtures").scrollTop = 0;
 }
-function rail() {
-  const list = upcoming();
-  $("rail").innerHTML =
-    list
-      .slice(0, 8)
-      .map((m) => `<button data-series="${m.name}">${card(m)}</button>`)
-      .join("") ||
-    '<a href="https://www.cricbuzz.com/cricket-schedule/upcoming-series/all">See the latest fixtures on Cricbuzz ↗</a>';
+function options(el, values, label) {
+  const before = el.value;
+  el.replaceChildren(
+    new Option(label, ""),
+    ...[...new Set(values)].sort().map((v) => new Option(v, v)),
+  );
+  el.value = before;
+  if (el.selectedIndex < 0) el.selectedIndex = 0;
 }
-rail();
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) rail();
-});
-$("rail").onclick = (e) => {
-  const el = e.target.closest("button");
-  if (el) open(el.dataset.series);
+function rail() {
+  const groups = [...new Set(matches.map((m) => m.name))];
+  $("sections").innerHTML = Object.entries(sections)
+    .map(
+      ([id, label]) =>
+        `<button data-section="${id}" aria-pressed="${id === current}">${label} ${id === "series" ? groups.length : matches.filter((m) => m.state === id).length}</button>`,
+    )
+    .join("");
+  active =
+    current === "series"
+      ? groups.map((name) => matches.find((m) => m.name === name))
+      : matches.filter((m) => m.state === current);
+  strip.innerHTML =
+    active
+      .map(
+        (m, i) =>
+          `<button data-index="${i}">${current === "series" ? `<span class="fixture-info"><small>Series &amp; tournaments</small><b>${esc(m.name)}</b><small>${matches.filter((v) => v.name === m.name).length} listed · View matches →</small></span>` : card(m)}</button>`,
+      )
+      .join("") || "<p>No matches available in this section.</p>";
+  updateArrows();
+}
+$("sections").onclick = (e) => {
+  if (!e.target.dataset.section) return;
+  picked = true;
+  current = e.target.dataset.section;
+  rail();
+  strip.scrollLeft = 0;
+};
+strip.onclick = (e) => {
+  const btn = e.target.closest("button");
+  if (btn) open(active[btn.dataset.index].name);
 };
 $("browse").onclick = () => open();
 $("dismiss").onclick = () => dialog.close();
-seriesFilter.onchange = format.onchange = draw;
+filter.onchange = format.onchange = draw;
 saved.onclick = () => {
   saved.setAttribute(
     "aria-pressed",
@@ -162,17 +219,14 @@ $("fixtures").onclick = (e) => {
   if (!id) return;
   if (favorites.has(id)) favorites.delete(id);
   else favorites.add(id);
-  try {
-    localStorage.setItem("fixture-stars", JSON.stringify([...favorites]));
-  } catch {
-    /* Keep in memory */
-  }
+  save();
   draw();
-  ($("fixtures").querySelector('[data-star="' + id + '"]') || saved).focus({
-    preventScroll: true,
-  });
+  (
+    [...$("fixtures").querySelectorAll("[data-star]")].find(
+      (el) => el.dataset.star === id,
+    ) || saved
+  ).focus({ preventScroll: true });
 };
-const strip = $("rail");
 function updateArrows() {
   $("prevFixture").disabled = strip.scrollLeft < 1;
   $("nextFixture").disabled =
@@ -182,4 +236,104 @@ $("prevFixture").onclick = () => strip.scrollBy({ left: -strip.clientWidth });
 $("nextFixture").onclick = () => strip.scrollBy({ left: strip.clientWidth });
 strip.onscroll = updateArrows;
 new ResizeObserver(updateArrows).observe(strip);
-updateArrows();
+const pages = {};
+function render() {
+  const today = localDay(Date.now());
+  const map = new Map();
+  for (const m of [
+    ...(pages.schedule?.matches || []),
+    ...(pages.scores?.matches || []),
+  ]) {
+    const date = localDay(m.start);
+    if (m.state === "pre" && date < today) continue;
+    const label =
+      new Date(m.start).toLocaleString("en-GB", {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: zone,
+      }) + " IST";
+    map.set(m.id, { ...m, date, label });
+  }
+  for (const m of curated) {
+    const item = { ...m, state: "pre" };
+    if (
+      m.date >= today &&
+      (!pages.schedule || m.date > localDay(Date.now() + 7 * 86400000))
+    )
+      map.set(m.id, item);
+    if (!store.has(m.id)) store.set(m.id, item);
+  }
+  matches = [...map.values()].sort(
+    (a, b) =>
+      ["in", "pre", "post"].indexOf(a.state) -
+        ["in", "pre", "post"].indexOf(b.state) ||
+      (a.start || a.date).localeCompare(b.start || b.date) *
+        (a.state === "post" ? -1 : 1),
+  );
+  for (const m of matches) store.set(m.id, m);
+  save();
+  if (!picked) current = matches.some((m) => m.state === "in") ? "in" : "pre";
+  const all = [
+    ...matches,
+    ...[...store.values()].filter((m) => favorites.has(m.id)),
+  ];
+  options(
+    filter,
+    all.map((m) => m.name),
+    "All series",
+  );
+  options(
+    format,
+    all.map((m) => m.format),
+    "All formats",
+  );
+  rail();
+  if (dialog.open) draw();
+}
+async function refresh() {
+  if (busy || document.hidden) return;
+  busy = true;
+  try {
+    await Promise.all(
+      ["scores", "schedule"].map(async (key) => {
+        if (
+          key === "schedule" &&
+          pages.schedule &&
+          !pages.schedule.partial &&
+          !pages.schedule.stale &&
+          Date.now() - pages.schedule.updated < 900000
+        )
+          return;
+        try {
+          const r = await fetch("/api/cricket/" + key, {
+            signal: AbortSignal.timeout(9000),
+          });
+          if (!r.ok) throw Error();
+          pages[key] = await r.json();
+        } catch {
+          if (pages[key]) pages[key].stale = true;
+        }
+      }),
+    );
+    const s = pages.scores;
+    $("fresh").textContent =
+      (s
+        ? "ESPN · " +
+          (s.stale ? "Last known scores" : "Scores checked") +
+          " " +
+          new Date(s.updated).toLocaleTimeString()
+        : "Live feed unavailable") +
+      (!pages.schedule || pages.schedule.partial || pages.schedule.stale
+        ? " · Limited schedule"
+        : " · 7-day fixture feed");
+    render();
+  } finally {
+    busy = false;
+  }
+}
+render();
+refresh();
+setInterval(refresh, 60000);
+document.addEventListener("visibilitychange", refresh);
