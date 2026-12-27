@@ -1,3 +1,4 @@
+import { matchDetail } from "./match-detail.js";
 const base =
   "https://site.api.espn.com/apis/v2/scoreboard/header?sport=cricket";
 const cache = new Map();
@@ -20,6 +21,7 @@ export function normalize(data) {
         format = "T20I";
       matches.push({
         id: "espn-" + e.id,
+        league: String(league.id),
         name: league.name || "Cricket",
         teams: e.name,
         format,
@@ -64,6 +66,7 @@ async function load(key) {
   return entry.pending;
 }
 export function cricketRoutes(app) {
+  app.get("/api/cricket/match/:league/:id", matchDetail);
   app.get("/api/cricket/:feed", async (req, res) => {
     const feed = req.params.feed;
     if (!["scores", "schedule"].includes(feed)) return res.sendStatus(404);

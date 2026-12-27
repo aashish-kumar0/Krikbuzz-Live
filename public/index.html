@@ -46,6 +46,18 @@
         <div id="fixtures"></div>
         <small id="source">Scores and fixtures from <a href="https://www.espncricinfo.com/">ESPNcricinfo</a> · Times in IST · Coverage varies by competition.</small>
       </dialog>
+      <section id="realMatch" class="panel" hidden aria-label="Selected cricket match">
+        <div id="realHero" tabindex="-1"></div>
+        <div class="tabs" id="realTabs">
+          <button data-tab="Scorecard">Scorecard</button>
+          <button data-tab="Commentary">Commentary</button>
+          <button data-tab="Charts">Charts</button>
+          <button id="backDemo">Simulation ↩</button>
+        </div>
+        <div id="realInnings"></div>
+        <div id="realBody"></div>
+      </section>
+      <div id="simulation">
       <section class="panel">
         <div id="hero">
           <div class="meta">
@@ -149,6 +161,7 @@
             </form>
           </section>
         </aside>
+      </div>
       </div>
     </main>
     <dialog id="box">

@@ -1,3 +1,4 @@
+import { selectMatch } from "./real-match.js";
 import { $, esc } from "./dom.js";
 
 // Venue-local dates, from the linked Cricbuzz schedule and ICC home-season release.
@@ -151,7 +152,7 @@ function draw() {
     list
       .map(
         (m) =>
-          `<div class="fixture-item">${card(m)}<div><button data-star="${attr(m.id)}" aria-pressed="${favorites.has(m.id)}">${favorites.has(m.id) ? "★ Saved" : "☆ Save"}</button>${m.state === "pre" ? `<a href="${calendar(m)}" download="${attr(m.id)}.ics">+ Calendar</a>` : ""}</div></div>`,
+          `<div class="fixture-item"><button class="openFixture" data-match="${attr(m.id)}">${card(m)}</button><div><button data-star="${attr(m.id)}" aria-pressed="${favorites.has(m.id)}">${favorites.has(m.id) ? "★ Saved" : "☆ Save"}</button>${m.state === "pre" ? `<a href="${calendar(m)}" download="${attr(m.id)}.ics">+ Calendar</a>` : ""}</div></div>`,
       )
       .join("") || "<p>No matches in this selection.</p>";
 }
@@ -202,7 +203,11 @@ $("sections").onclick = (e) => {
 };
 strip.onclick = (e) => {
   const btn = e.target.closest("button");
-  if (btn) open(active[btn.dataset.index].name);
+  if (btn) {
+    const m = active[btn.dataset.index];
+    if (current === "series") open(m.name);
+    else selectMatch(m);
+  }
 };
 $("browse").onclick = () => open();
 $("dismiss").onclick = () => dialog.close();
@@ -215,6 +220,12 @@ saved.onclick = () => {
   draw();
 };
 $("fixtures").onclick = (e) => {
+  const game = e.target.closest("[data-match]");
+  if (game) {
+    dialog.close();
+    selectMatch(store.get(game.dataset.match));
+    return;
+  }
   const id = e.target.dataset.star;
   if (!id) return;
   if (favorites.has(id)) favorites.delete(id);
