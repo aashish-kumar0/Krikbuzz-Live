@@ -1,6 +1,11 @@
 import { $, esc } from "./dom.js";
 let match, data, tab, period, error, timer, controller;
-const clean = (v) => esc(String(v ?? "–").replaceAll("&dagger;", "†").replaceAll("&amp;", "&").replaceAll("&nbsp;", " "));
+// Keep ESPN's formatting out of plain-text fields and escape the result.
+const clean = (v) => esc(String(v ?? "–")
+  .replace(/<\/?(?:br|p)\b[^>]*>/gi, " ")
+  .replace(/<\/?[a-z][^>]*>/gi, "")
+  .replaceAll("&dagger;", "†").replaceAll("&amp;", "&").replaceAll("&nbsp;", " ")
+  .replaceAll("&#39;", "'").replaceAll("&quot;", '"'));
 const total = (i) =>
   clean(i.runs) +
   "/" +
