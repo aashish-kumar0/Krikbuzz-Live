@@ -44,14 +44,16 @@ export async function highlights(balls) {
   const best = balls
     .filter((v) => v.complete || v.end)
     .sort((a, c) => c.overRuns - a.overRuns)[0];
+  const count = (n, singular, plural = singular + "s") =>
+    n + " " + (n === 1 ? singular : plural);
+  const boundaries = (runs) =>
+    balls.filter((v) => (v.batRuns ?? v.runs) === runs).length;
   const facts = [
     top.name + " led with " + top.runs + " off " + top.balls + ".",
-    "Over " + best.over + " produced " + best.overRuns + " runs.",
-    balls.filter((v) => (v.batRuns ?? v.runs) === 6).length +
-      " sixes in the innings.",
-    balls.filter((v) => (v.batRuns ?? v.runs) === 4).length +
-      " fours in the innings.",
-    analysis(balls).extras + " extras conceded.",
+    "Over " + best.over + " produced " + count(best.overRuns, "run") + ".",
+    count(boundaries(6), "six", "sixes") + " in the innings.",
+    count(boundaries(4), "four") + " in the innings.",
+    count(analysis(balls).extras, "extra") + " conceded.",
   ];
   const ids = await choose(
     "Select the three most interesting cricket highlights in narrative order. Return three distinct zero-based indices separated by commas without spaces.",

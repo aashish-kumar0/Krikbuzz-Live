@@ -55,3 +55,24 @@ test("configured moderation fails closed on provider timeout", async (t) => {
   });
   assert.equal(await screen("Hello", provider("mock"), true), null);
 });
+
+test("Cloudflare Gemma can return a label within the short token limit", async (t) => {
+  const old = { url: process.env.AI_URL, model: process.env.AI_MODEL };
+  t.after(() => {
+    if (old.url === undefined) delete process.env.AI_URL;
+    else process.env.AI_URL = old.url;
+    if (old.model === undefined) delete process.env.AI_MODEL;
+    else process.env.AI_MODEL = old.model;
+  });
+  process.env.AI_URL =
+    "https://api.cloudflare.com/client/v4/accounts/test/ai/v1/chat/completions";
+  process.env.AI_MODEL = "@cf/google/gemma-4-26b-a4b-it";
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    const request = JSON.parse(init.body);
+    assert.equal(url, process.env.AI_URL);
+    assert.equal(request.chat_template_kwargs.enable_thinking, false);
+    assert.equal(request.temperature, 0);
+    return Response.json({ choices: [{ message: { content: "ALLOW" } }] });
+  });
+  assert.equal(await screen("Good over!", provider("mock"), true), true);
+});

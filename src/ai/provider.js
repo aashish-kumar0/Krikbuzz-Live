@@ -16,6 +16,10 @@ export function provider(key) {
     let accepted = false;
     try {
       if (!key) return;
+      const model = process.env.AI_MODEL || "llama-3.1-8b-instant";
+      const cloudflareGemma =
+        model.startsWith("@cf/google/gemma-4-") &&
+        process.env.AI_URL?.startsWith("https://api.cloudflare.com/");
       const res = await fetch(
         process.env.AI_URL || "https://api.groq.com/openai/v1/chat/completions",
         {
@@ -28,8 +32,12 @@ export function provider(key) {
             Number(process.env.AI_TIMEOUT_MS || 4000),
           ),
           body: JSON.stringify({
-            model: process.env.AI_MODEL || "llama-3.1-8b-instant",
-            temperature: validate ? 0.65 : 0,
+            model,
+            // Gemma's default thinking mode exhausts the short label budget.
+            ...(cloudflareGemma
+              ? { chat_template_kwargs: { enable_thinking: false } }
+              : {}),
+            temperature: validate && !cloudflareGemma ? 0.65 : 0,
             max_tokens: validate ? 64 : 10,
             messages: [
               {
