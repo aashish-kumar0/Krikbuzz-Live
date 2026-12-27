@@ -1,0 +1,8 @@
+node_modules
+.git
+.env*
+*.sqlite*
+docs
+*.png
+!public/stadium.png
+*.log

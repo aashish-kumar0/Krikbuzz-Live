@@ -429,7 +429,7 @@ async function connect() {
           s.lines.map((t) => "<p>" + esc(t) + "</p>").join("");
       }
       if (m.type === "ball") {
-        if (m.seq <= last().seq) return;
+        if (!last() || m.seq <= last().seq) return;
         if (m.seq !== last().seq + 1) {
           balls = [];
           ws.close();
@@ -471,7 +471,13 @@ async function connect() {
         predict();
       }
     };
-    ws.onclose = retry;
+    ws.onclose = (event) => {
+      if (event.code === 4001) {
+        balls = [];
+        localStorage.removeItem("balls");
+      }
+      retry();
+    };
   } catch {
     retry();
   }

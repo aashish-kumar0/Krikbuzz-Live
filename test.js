@@ -4,6 +4,31 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { WebSocket } from "ws";
 import { delivery, points, stats } from "./game.js";
+
+test("provider responses are constrained to stored facts", async (t) => {
+  const old = process.env.AI_KEY;
+  process.env.AI_KEY = "test";
+  const ai = await import("./ai.js?mock");
+  if (old === undefined) delete process.env.AI_KEY;
+  else process.env.AI_KEY = old;
+  let output;
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ choices: [{ message: { content: output } }] }),
+  );
+  const b = delivery(null, 4);
+  output = "India have 999 runs";
+  assert.equal(await ai.ask("What's the score?", [b]), "India are 4/0 after 0.1 overs.");
+  assert.match(await ai.ask("Who is the umpire?", [b]), /only answer/);
+  assert.ok(b.lines.includes(await ai.callBall(b)));
+  output = "score";
+  assert.match(await ai.ask("What's the score?", [b]), /4\/0/);
+  output = "Four runs!";
+  assert.equal(await ai.callBall(b), output);
+  output = "BLOCK";
+  assert.equal(await ai.moderate("unfriendly message"), false);
+  output = "0,1,3";
+  assert.equal((await ai.highlights([{ ...b, end: true }])).lines.length, 3);
+});
 test("legal balls, strike, extras, run rate and over scoring", () => {
   let b,
     balls = [];

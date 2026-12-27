@@ -55,7 +55,7 @@ const hub = new WebSocketServer({ server, path: "/ws", maxPayload: 1024 });
 function broadcast(msg) {
   const data = JSON.stringify(msg);
   for (const ws of hub.clients)
-    if (ws.readyState === 1) {
+    if (ws.readyState === 1 && ws.caughtUp) {
       if (ws.bufferedAmount > 4e6) ws.terminate();
       else ws.send(data);
     }
@@ -115,11 +115,28 @@ hub.on("connection", (ws, req) => {
     n = Number(params.get("since"));
   if (params.get("matchId") !== "demo" || !Number.isSafeInteger(n) || n < 0)
     return ws.close(1008);
-  for (const b of replay(n)) ws.send(JSON.stringify(b));
-  ws.send(
-    JSON.stringify({ type: "sync", summary, board: board(), chat: chats() }),
-  );
   ws.on("error", () => {});
+  if (n > last.seq) return ws.close(4001, "Reset cursor");
+  // Yield between pages. Live sends start only after the cursor reaches the head.
+  let cursor = n;
+  function drain() {
+    if (ws.readyState !== 1) return;
+    if (ws.bufferedAmount > 512000) return setTimeout(drain, 25);
+    if (cursor < last.seq) {
+      for (const row of sql(
+        "SELECT seq,data FROM balls WHERE seq>? ORDER BY seq LIMIT 128",
+      ).all(cursor)) {
+        ws.send(row.data);
+        cursor = row.seq;
+      }
+      return setImmediate(drain);
+    }
+    ws.send(
+      JSON.stringify({ type: "sync", summary, board: board(), chat: chats() }),
+    );
+    ws.caughtUp = true;
+  }
+  drain();
   ws.on("pong", () => (ws.stale = false));
 });
 setInterval(() => {
