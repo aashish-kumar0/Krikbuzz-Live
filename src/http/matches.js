@@ -141,7 +141,12 @@ export function routes(app, db, sim) {
     if (!q.success) return fail(res, "Enter a short question");
     const id = req.params.id,
       b = await latest(db, id);
-    res.json({ answer: await ask(q.data, await innings(db, id, b.innings)) });
+    const current = await innings(db, id, b.innings);
+    const previous =
+      b.team === 1 && /\bmatch\b/i.test(q.data)
+        ? await innings(db, id, b.innings - 1)
+        : [];
+    res.json({ answer: await ask(q.data, current, previous) });
   });
   pushRoutes(api, auth);
 }

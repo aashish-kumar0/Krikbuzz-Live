@@ -38,6 +38,22 @@ test("120 legal balls end an innings and ground questions", async () => {
   assert.match(await ask("How many runs did Gill score?"), /120 off 60/);
   assert.match(await ask("what is the most expensive over?"), /12 runs/);
 });
+test("wickets, absent players and match leaders stay grounded even with a wrong model label", async () => {
+  const current = sequence([1, "W", 2]);
+  const previous = sequence([6, 6, 4]);
+  const ask = (q) => answer(q, current, async () => "score", previous);
+  assert.equal(
+    await ask("How many wickets have fallen?"),
+    "1 wicket down after 0.3 overs.",
+  );
+  assert.match(
+    await ask("How many runs did Virat Kohli score?"),
+    /only answer/,
+  );
+  assert.match(await ask("How many runs did Shubman Gill score?"), /1 off 1/);
+  assert.match(await ask("Who is the top scorer of the match?"), /16 off 3/);
+  assert.match(await ask("Who is the top scorer?"), /2 off 1/);
+});
 test("moderation preserves word boundaries and catches explicit abuse", () => {
   for (const text of [
     "Let's hit a six!",

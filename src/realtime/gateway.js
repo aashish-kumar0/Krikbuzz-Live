@@ -14,9 +14,28 @@ export async function gateway(server, db) {
   const rooms = new Map();
   for (const id of config.ids) {
     const { head } = await db("matches").where({ id }).first();
-    rooms.set(id, { id, head, clients: new Set() });
+    rooms.set(id, {
+      id,
+      head,
+      clients: new Set(),
+      reads: new Map(),
+      revision: 0,
+    });
+  }
+  // Share concurrent reads during a reconnect burst. Never cache resolved data.
+  function readOnce(room, key, fetchRows) {
+    if (!room.reads.has(key)) {
+      room.reads.set(
+        key,
+        Promise.resolve()
+          .then(fetchRows)
+          .finally(() => room.reads.delete(key)),
+      );
+    }
+    return room.reads.get(key);
   }
   function fanout(room, event) {
+    if (["chat", "summary", "board"].includes(event.type)) room.revision++;
     const raw = JSON.stringify(event);
     for (const ws of room.clients) {
       if (ws.live) send(ws, raw);
@@ -36,9 +55,7 @@ export async function gateway(server, db) {
   }
   // Redis is a fast path. Recover gaps and lost notifications from committed rows.
   async function recover(room) {
-    if (room.recovering) return;
-    room.recovering = true;
-    try {
+    return readOnce(room, "recover", async () => {
       while (true) {
         const page = await rows(db, room.id)
           .where("seq", ">", room.head)
@@ -47,9 +64,7 @@ export async function gateway(server, db) {
         for (const r of page) deliver(room, parse(r));
         if (page.length < 128) break;
       }
-    } finally {
-      room.recovering = false;
-    }
+    });
   }
   function handle(match, event) {
     const room = rooms.get(match);
@@ -60,8 +75,11 @@ export async function gateway(server, db) {
   }
   async function sync(ws, room, cursor) {
     const match = room.id;
-    const { head } = await db("matches").where({ id: match }).first();
-    if (cursor > head) return ws.close(4001, "Reset cursor");
+    const { head } = await readOnce(room, "head", () =>
+      db("matches").select("head").where({ id: match }).first(),
+    );
+    if (cursor > Math.max(head, room.head))
+      return ws.close(4001, "Reset cursor");
     if (head > room.head) await recover(room);
     let state;
     while (ws.readyState === 1) {
@@ -70,10 +88,14 @@ export async function gateway(server, db) {
         continue;
       }
       if (cursor < room.head) {
-        const batch = await rows(db, match)
-          .whereBetween("seq", [cursor + 1, room.head])
-          .orderBy("seq")
-          .limit(128);
+        const end = room.head;
+        const batch = await readOnce(room, "page:" + cursor + ":" + end, () =>
+          rows(db, match)
+            .select("seq", "snapshot")
+            .whereBetween("seq", [cursor + 1, end])
+            .orderBy("seq")
+            .limit(128),
+        );
         if (!batch.length) return ws.close(4001, "Reset cursor");
         for (const row of batch) {
           send(ws, row.snapshot);
@@ -86,15 +108,20 @@ export async function gateway(server, db) {
       if (!state) {
         ws.syncing = true;
         ws.pending = new Map();
-        const [leaders, chat, row] = await Promise.all([
-          board(db, match),
-          messages(db, match),
-          db("matches").where({ id: match }).first(),
-        ]);
+        const [leaders, chat, row] = await readOnce(
+          room,
+          "sync:" + cursor + ":" + room.revision,
+          () =>
+            Promise.all([
+              board(db, match),
+              messages(db, match),
+              db("matches").where({ id: match }).first(),
+            ]),
+        );
         state = {
           type: "sync",
           board: leaders,
-          chat,
+          chat: chat.slice(),
           summary: JSON.parse(row.summary || "null"),
         };
         continue;

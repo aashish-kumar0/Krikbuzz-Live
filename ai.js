@@ -5,7 +5,8 @@ import { answer } from "./src/ai/questions.js";
 const key = process.env.AI_KEY;
 const choose = provider(key);
 export const moderate = (text) => screen(text, choose, !!key);
-export const ask = (question, balls) => answer(question, balls, choose);
+export const ask = (question, balls, previous) =>
+  answer(question, balls, choose, previous);
 export async function callBall(b) {
   const phrases = {
     0: ["No run.", "A dot ball."],

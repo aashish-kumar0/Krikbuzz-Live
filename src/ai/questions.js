@@ -18,27 +18,65 @@ const patterns = {
   score:
     /^(what('s| is) (the )?(current |live |team )?|current |live |team )?(score|scorecard|wickets|overs)[ ?.]*$|how many wickets (have fallen|down)/,
 };
-export async function answer(question, balls, choose) {
+export async function answer(question, balls, choose, previous = []) {
   const q = question.toLowerCase().trim();
   if (
-    /\b(predict\w*|tomorrow|yesterday|will|weather|ignore|ipl|career|history|historical|previous|world|win|other|ever|season|future|record|tournament|umpire|odi|test|venue|opponent|series)\b|all[- ]time|last match|of the match|across innings|\b(?:19|20)\d{2}\b/.test(
+    /\b(predict\w*|tomorrow|yesterday|will|weather|ignore|ipl|career|history|historical|previous|world|win|other|ever|season|future|record|tournament|umpire|odi|test|venue|opponent|series)\b|all[- ]time|last (match|year)|across innings|\b(?:19|20)\d{2}\b/.test(
       q,
     )
   )
     return refusal;
+  const wholeMatch = /\bmatch\b/.test(q) && patterns.top.test(q);
+  if (!wholeMatch && /\bof the match\b/.test(q)) return refusal;
   const b = balls.at(-1),
-    s = stats(balls).sort((a, c) => c.runs - a.runs);
+    s = [...stats(balls), ...(wholeMatch ? stats(previous) : [])].sort(
+      (a, c) => c.runs - a.runs,
+    );
   const { bowlers, partnership } = analysis(balls);
   const most = bowlers.sort((a, c) => c.runs - a.runs)[0];
   const best = balls
     .filter((v) => v.complete || v.end)
     .sort((a, c) => c.overRuns - a.overRuns)[0];
   const recent = balls.filter((v) => v.complete).slice(-3);
-  const player = s.find(
-    (v) =>
-      q.includes(v.name.toLowerCase()) ||
-      q.split(/\W+/).includes(v.name.split(" ").at(-1).toLowerCase()),
-  );
+  const named = q.match(
+    /\b(?:did|has|does)\s+([a-z]+(?:\s+[a-z]+){0,2}?)\s+(?:score[d]?|hit|make|made|get|got|have|taken|take)\b/,
+  )?.[1];
+  const player = named
+    ? s.find(
+        (v) =>
+          v.name.toLowerCase() === named ||
+          v.name.toLowerCase().split(" ").includes(named),
+      )
+    : s.find(
+        (v) =>
+          q.includes(v.name.toLowerCase()) ||
+          q.split(/\W+/).includes(v.name.split(" ").at(-1).toLowerCase()),
+      );
+  if (
+    named &&
+    !player &&
+    !["india", "australia", "the team", "they", "we"].includes(named)
+  )
+    return refusal;
+  if (
+    !player &&
+    /\b[a-z]+'s (?:score|runs|strike rate|wickets)\b/.test(q) &&
+    !/^what's /.test(q)
+  )
+    return refusal;
+  if (
+    /^(?:how many wickets(?: have fallen| down| lost| so far)?|wickets(?: down)?)(?: (?:in )?this innings)?[ ?.]*$/.test(
+      q,
+    )
+  ) {
+    return (
+      b.wickets +
+      (b.wickets === 1 ? " wicket" : " wickets") +
+      " down after " +
+      b.overs +
+      " overs."
+    );
+  }
   const fastest = s
     .filter((v) => v.balls)
     .sort((a, c) => c.runs / c.balls - a.runs / a.balls)[0];
@@ -71,7 +109,10 @@ export async function answer(question, balls, choose) {
       s
         .filter((v) => v.runs === s[0].runs)
         .map((v) => v.name + " (" + v.runs + " off " + v.balls + ")")
-        .join(", ") + " · highest score this innings.",
+        .join(", ") +
+      (wholeMatch
+        ? " · highest score this match."
+        : " · highest score this innings."),
     score:
       ["India", "Australia"][b.team] +
       " are " +
@@ -141,5 +182,13 @@ export async function answer(question, balls, choose) {
     question,
     Object.keys(answers),
   );
+  // A classifier cannot override unambiguous requests for a stored statistic.
+  if (
+    wholeMatch ||
+    /^(?:who(?:'s| is) (?:the )?)?(?:top scorer|leading scorer|highest scorer)[ ?.]*$/.test(
+      q,
+    )
+  )
+    return answers.top;
   return answers[selected ?? intent] || refusal;
 }
